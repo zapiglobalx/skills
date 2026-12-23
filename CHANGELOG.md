@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1
+
+Webhooks no longer claim the ENTERPRISE role. The create webhook page says any valid Secret Key of an active workspace can create webhooks; only listing and reading channels (and subscribing, cancelling and deleting them) still need the role.
+
+- `omni-core` 1.0.2: separates webhooks (active workspace) from channel listing (ENTERPRISE role). Scenario 4 no longer expects the role; scenario 7 ties it to listing channels only.
+- `omni-templates` 1.0.1: the template webhook needs an active workspace, not the ENTERPRISE role. Scenario 4 updated.
+
 ## 1.4.0
 
 - `omni-gohighlevel`: messaging HighLevel contacts through Omni, with HighLevel's MCP server for the CRM side; what each channel type allows (Meta's official API, QR code connection, Instagram, Messenger, Telegram); consent and DND; appointment reminders with buttons; recording each send on the contact; disconnected channels. Not affiliated with or endorsed by HighLevel.

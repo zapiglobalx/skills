@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Needs network access to api.omni.z-api.io and a Z-API Omni account with at least one connected channel.
 metadata:
   author: Z-API
-  version: "1.0.1"
+  version: "1.0.2"
   homepage: https://developer.omni.z-api.io
 ---
 
@@ -87,7 +87,7 @@ POST /v1/channels/{channelId}/webhooks
 
 - Events: `MESSAGE_RECEIVED`, `MESSAGE_DELIVERY`, `MESSAGE_STATUS`, `RECEIVED_STATUS`, `RECEIVED_AND_DELIVERY`, `CONNECTED`, `DISCONNECTED`, `PRESENCE_CHAT`, `INITIAL_DATA`, `BLOCK`.
 - `payloadFormat` can be `DEFAULT`, `Z_API` (for code written for the classic Z-API) or `CHATWOOT`.
-- Webhooks and channel listing need the **ENTERPRISE** role. Without it the API answers `422`.
+- Any valid Secret Key of an active workspace can create webhooks; an inactive workspace gets `422 Webhook management requires an active workspace`. Listing and reading channels is different: it needs the account's **ENTERPRISE** role, and without it the API answers `422` ([list channels](https://developer.omni.z-api.io/channels/list-channels.md)).
 - With `signing: true` the response carries a 64-character `secret`. It is shown only once: store it right away.
 
 Sources: [create webhook](https://developer.omni.z-api.io/webhooks/create-webhook.md), [payloads](https://developer.omni.z-api.io/webhooks/payloads.md).

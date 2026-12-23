@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Needs network access to api.omni.z-api.io, a Z-API Omni account and an official WhatsApp channel (META_WHATSAPP) linked to a WhatsApp Business Account. Builds on omni-core.
 metadata:
   author: Z-API
-  version: "1.0.0"
+  version: "1.0.1"
   homepage: https://developer.omni.z-api.io
 ---
 
@@ -95,7 +95,7 @@ The validation rules and error codes are in [references/validation.md](reference
 
 Source: [templates](https://developer.omni.z-api.io/templates/introduction.md).
 
-To be told instead of polling, create a **template webhook** (not tied to a channel): `POST /v1/webhooks` with `{"url": "https://...", "events": ["UPDATE_TEMPLATE_STATUS", "UPDATE_TEMPLATE_CATEGORY"], "signing": true}`. It needs the ENTERPRISE role. A channel webhook cannot take template events (`422`). Changes can take about 5 minutes to route. With `signing: true` the `secret` comes back only once: store it in an environment variable or a secret manager and never print it in chat, logs or code (show the user at most that it was saved) ([template webhooks](https://developer.omni.z-api.io/webhooks/template-webhooks.md), [create template webhook](https://developer.omni.z-api.io/webhooks/create-template-webhook.md)). Verify the signature as in `omni-core`.
+To be told instead of polling, create a **template webhook** (not tied to a channel): `POST /v1/webhooks` with `{"url": "https://...", "events": ["UPDATE_TEMPLATE_STATUS", "UPDATE_TEMPLATE_CATEGORY"], "signing": true}`. Any valid Secret Key of an active workspace can create it. A channel webhook cannot take template events (`422`). Changes can take about 5 minutes to route. With `signing: true` the `secret` comes back only once: store it in an environment variable or a secret manager and never print it in chat, logs or code (show the user at most that it was saved) ([template webhooks](https://developer.omni.z-api.io/webhooks/template-webhooks.md), [create template webhook](https://developer.omni.z-api.io/webhooks/create-template-webhook.md)). Verify the signature as in `omni-core`.
 
 Events arrive as an array ([template payloads](https://developer.omni.z-api.io/webhooks/template-payloads.md)):
 
@@ -151,7 +151,7 @@ POST https://api.omni.z-api.io/v1/channels/{channelId}/messages
 | Refused with `2388043` | Variable without example, or positional numbering with a gap | Add examples; number `{{1}}`, `{{2}}`... |
 | `422 MISSING_APP_CREDENTIALS` on media upload | App ID and App Secret not set in the panel | Set them in the Omni panel, Segurança |
 | Status stuck on `PENDING` | Review not finished or local status stale | Call sync, or wait for the template webhook |
-| `422` creating a webhook for template events | Event sent to a channel webhook, or no ENTERPRISE role | Use `POST /v1/webhooks`; check the role |
+| `422` creating a webhook for template events | Event sent to a channel webhook, or the workspace is not active | Use `POST /v1/webhooks`; ask the account owner whether the workspace is active |
 | Error with Meta's text and a `traceId` | Meta refused | Keep both; see [references/validation.md](references/validation.md) |
 
 ## Safety
