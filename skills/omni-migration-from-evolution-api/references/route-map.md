@@ -10,32 +10,40 @@ Every Omni row is `POST /v1/channels/{channelId}/messages` with `recipient.ident
 
 | Evolution route | Omni `content.type` | Notes |
 |---|---|---|
-| `POST /message/sendText/{instance}` | `TEXT`, `body.message` | `delay`, `quoted`, `linkPreview`, `mentioned`, `mentionsEveryOne` are not described for the native API |
+| `POST /message/sendText/{instance}` | `TEXT`, `body.message` | `quoted.key.id` becomes `content.messageIdReply` ([messages](https://developer.omni.z-api.io/messages/introduction.md)). `delay`, `mentioned` and `mentionsEveryOne` are not described for the native API; for a link preview use the `LINK` type ([send link](https://developer.omni.z-api.io/messages/send-link.md)) |
 | `POST /message/sendMedia/{instance}`, `mediatype` `image` | `IMAGE`, `attachments[].url`, optional `caption` | Host base64 `media` and send the URL; `mimetype` and `fileName` have no field in the Omni image body |
 | `POST /message/sendMedia/{instance}`, `mediatype` `video` | `VIDEO`, `attachments[].url`, optional `caption` | |
-| `POST /message/sendMedia/{instance}`, `mediatype` `document` | `DOCUMENT`, marked in development | Until it is available, send a link in a `TEXT` |
+| `POST /message/sendMedia/{instance}`, `mediatype` `document` | `DOCUMENT`, `attachments[].url`, `name`, `extension`, optional `caption` | Up to 100 MB, by URL or Base64 (`data:` URI) ([send document](https://developer.omni.z-api.io/messages/send-document.md)). The other media types take a URL only |
+| `POST /message/sendPtv/{instance}` | `PTV`, `attachments[].url` | QR code channel only; other channels answer `200` and never deliver it ([send PTV](https://developer.omni.z-api.io/messages/send-ptv.md)) |
 | `POST /message/sendWhatsAppAudio/{instance}` | `AUDIO`, `attachments[].url` | |
 | `POST /message/sendSticker/{instance}` | `STICKER`, WebP URL | |
 | `POST /message/sendLocation/{instance}` | `LOCATION`, `latitude` and `longitude` as strings | |
 | `POST /message/sendContact/{instance}` | `CONTACT`, `name` and `phones[]` | One attachment per contact |
-| `POST /message/sendReaction/{instance}` | `REACTION`, marked in development | |
-| `POST /message/sendList/{instance}` | `INTERACTIVE_LIST`, marked in development | Up to 3 options fit `INTERACTIVE_BUTTON` |
+| `POST /message/sendReaction/{instance}` | `REACTION`, `body.id` (message ID) and `body.message` (emoji) | Removing a reaction is not described ([send reaction](https://developer.omni.z-api.io/messages/send-reaction.md)) |
+| `POST /message/sendList/{instance}` | `INTERACTIVE_LIST` | Both WhatsApp channels ([send list](https://developer.omni.z-api.io/messages/send-interactive-list.md)) |
 | `POST /message/sendButtons/{instance}` | `INTERACTIVE_BUTTON` (up to 3 replies) or `INTERACTIVE_ACTION` (link and call) | |
 | `POST /message/sendTemplate/{instance}` (`WHATSAPP-BUSINESS`) | `TEMPLATE` | `omni-templates`; the template must be approved on the WABA Omni connects |
-| `POST /message/sendPoll/{instance}` | None documented | Not supported on `META_WHATSAPP` ([message support](https://developer.omni.z-api.io/channels/message-support.md)). The QR code channel supports polls there, but no native poll body is documented: do not invent one |
-| `POST /message/sendStatus/{instance}` | None | |
-| Any send to a `@g.us` chat | None | No Omni group route is documented on either channel |
+| `POST /message/sendPoll/{instance}` | None | `send-poll` answers `422` `send_route_not_supported` ([messages](https://developer.omni.z-api.io/messages/introduction.md)). Offer `INTERACTIVE_LIST` or `INTERACTIVE_BUTTON` |
+| `POST /message/sendStatus/{instance}` | `TEXT_STATUS`, `IMAGE_STATUS`, `VIDEO_STATUS` | QR code channel only ([messages](https://developer.omni.z-api.io/messages/introduction.md)). No field replaces `statusJidList` or `allContacts`: tell the user the audience cannot be chosen |
+| Any send to a `@g.us` chat | Not clearly documented | The group ID on Omni ends in `-group` ([list groups](https://developer.omni.z-api.io/groups/list-groups.md), QR code channel only), but the send pages describe the recipient as a phone number. Test on the user's channel before promising it |
 | First message to a customer who has not written in 24 hours | `META_WHATSAPP`: `TEMPLATE`; `Z_API_WHATSAPP`: any type | Meta charges templates |
 
 ## Chat, group, profile, label, call
 
+Everything in this table works on the QR code channel (`Z_API_WHATSAPP`) only.
+
 | Evolution route | On Omni |
 |---|---|
-| `POST /chat/whatsappNumbers/{instance}` | None; handle a failed status on the webhook instead |
-| `POST /chat/markMessageAsRead/{instance}`, `POST /chat/sendPresence/{instance}` | None described |
-| `DELETE /chat/deleteMessageForEveryone/{instance}`, `POST /chat/updateMessage/{instance}` | None: the API cannot delete a sent message on any channel ([message support](https://developer.omni.z-api.io/channels/message-support.md)), and no edit route is documented |
-| `POST /chat/findMessages`, `findChats`, `findContacts`, `fetchProfilePictureUrl`, `archiveChat` | None: keep your own message store from the webhook |
-| `/group/*`, `/profile/*`, `/label/*`, `/call/*`, `/settings/set` | No Omni route documented ([message support](https://developer.omni.z-api.io/channels/message-support.md)); no native route on the QR code channel |
+| `POST /chat/whatsappNumbers/{instance}` | `POST /v1/channels/{channelId}/contacts/check` with `contacts[]`; read `results[].exists` ([check numbers](https://developer.omni.z-api.io/contacts/check-contacts.md)) |
+| `POST /chat/markMessageAsRead/{instance}`, `markChatUnread`, `archiveChat` | `PATCH /v1/channels/{channelId}/chats/{contact}` with `read` or `archived`; answers `204` with no body and acts on the whole chat, not one message ([update chat](https://developer.omni.z-api.io/chats/update-chat.md)) |
+| `POST /chat/sendPresence/{instance}` | None described |
+| `DELETE /chat/deleteMessageForEveryone/{instance}` | `DELETE /v1/channels/{channelId}/messages/{messageId}`; `META_WHATSAPP` answers `422` `DELETE_NOT_SUPPORTED` ([message support](https://developer.omni.z-api.io/channels/message-support.md)). Wait for the delivery event first: on a real channel, a delete 2 seconds after the send answered `404` `MESSAGE_NOT_FOUND` |
+| `POST /chat/updateMessage/{instance}` | `PUT /v1/channels/{channelId}/messages/{messageId}` with `content.type` `TEXT`; text only, not on `META_WHATSAPP` ([edit message](https://developer.omni.z-api.io/messages/edit-message.md)) |
+| `POST /chat/findContacts`, `fetchProfilePictureUrl` | [List contacts](https://developer.omni.z-api.io/contacts/list-contacts.md) and [contact photo](https://developer.omni.z-api.io/contacts/get-contact-photo.md) |
+| `POST /chat/findMessages`, `findChats` | None: keep your own message store from the webhook |
+| `/group/*` | Read only: [list](https://developer.omni.z-api.io/groups/list-groups.md), [get](https://developer.omni.z-api.io/groups/get-group.md), [invite link](https://developer.omni.z-api.io/groups/get-invite-link.md) and [invite preview](https://developer.omni.z-api.io/groups/preview-invite.md). No route creates a group or changes its members |
+| `/label/*` | [List](https://developer.omni.z-api.io/labels/list-labels.md), [create](https://developer.omni.z-api.io/labels/create-label.md), [label a chat](https://developer.omni.z-api.io/labels/label-chat.md) and [remove the label](https://developer.omni.z-api.io/labels/unlabel-chat.md) |
+| `/profile/*`, `/call/*`, `/settings/set` | No one-to-one route. Omni has [privacy settings](https://developer.omni.z-api.io/privacy/introduction.md) and [call settings](https://developer.omni.z-api.io/channels/call-settings.md): read the page before mapping a field |
 
 ## Instances and connection
 
