@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0
+## 1.4.2
 
 `omni-migration-from-evolution-api` 1.1.0 follows the current Omni docs and a run on a real QR code channel (2026-12-31).
 
