@@ -1,11 +1,11 @@
 ---
 name: omni-migration-from-evolution-api
-description: Use when the user wants to move a WhatsApp integration from Evolution API (self-hosted, instances, apikey header, /message/sendText/{instance}) to Z-API Omni - inventory the Evolution calls, webhooks and integrations (Chatwoot, Typebot, n8n) in a codebase, map instances, the send routes, remoteJid formats, webhook events, the messages.upsert payload and webhook auth to their Omni equivalents, choose between the QR code channel (Z_API_WHATSAPP, same model as a Baileys instance) and official WhatsApp (META_WHATSAPP, coexistence, a new number or number migration for WHATSAPP-BUSINESS), and plan the cutover and rollback. Covers what Evolution does that Omni does not (groups, status, edit, delete, built-in bots) and the 24-hour window on the official channel. Not for a new Omni integration (use omni-core) or a move from the classic Z-API (use omni-migration-from-z-api).
+description: Use when the user wants to move a WhatsApp integration from Evolution API (self-hosted, instances, apikey header, /message/sendText/{instance}) to Z-API Omni - inventory the Evolution calls, webhooks and integrations (Chatwoot, Typebot, n8n) in a codebase, map instances, the send routes, remoteJid formats, webhook events, the messages.upsert payload and webhook auth to their Omni equivalents, choose between the QR code channel (Z_API_WHATSAPP, same model as a Baileys instance) and official WhatsApp (META_WHATSAPP, coexistence, a new number or number migration for WHATSAPP-BUSINESS), and plan the cutover and rollback. Covers what Evolution does that Omni does not (group management, polls, typing indicator, built-in bots) and the 24-hour window on the official channel. Not for a new Omni integration (use omni-core) or a move from the classic Z-API (use omni-migration-from-z-api).
 license: Apache-2.0
 compatibility: Needs network access to api.omni.z-api.io and a Z-API Omni account. Reads Evolution API code; does not call the Evolution server. Builds on omni-core, omni-messages, omni-templates and omni-onboarding.
 metadata:
   author: Z-API
-  version: "1.0.0"
+  version: "1.1.0"
   homepage: https://developer.omni.z-api.io
 ---
 
@@ -20,12 +20,12 @@ Evolution API is a self-hosted server that runs WhatsApp instances, either throu
 
 | Omni channel `type` | What it is | What changes from Evolution |
 |---|---|---|
-| `Z_API_WHATSAPP` | WhatsApp Web by QR code, the same model as a `WHATSAPP-BAILEYS` instance ([connect WhatsApp Web](https://developer.omni.z-api.io/connect/whatsapp-web.md)) | Smallest change for a Baileys instance. Same number, personal or Business app; no Meta approval; no 24-hour window and no templates; polls, location and contact are supported. The phone must keep its session, and the docs point to the official API for lower block risk |
-| `META_WHATSAPP` | WhatsApp through the official Meta API ([connect Meta WhatsApp](https://developer.omni.z-api.io/connect/meta-whatsapp.md)); the natural target for a `WHATSAPP-BUSINESS` instance | Free-form messages only inside the 24-hour window opened by the customer; outside it only a Meta-approved template, charged by Meta ([24-hour window](https://developer.omni.z-api.io/whatsapp-official/24h-window.md), [billing](https://developer.omni.z-api.io/whatsapp-official/billing.md)). Polls are not supported, a sent message cannot be deleted on any channel, and no Omni route is documented for groups, edit, forward, contacts, chats or labels ([message support](https://developer.omni.z-api.io/channels/message-support.md)) |
+| `Z_API_WHATSAPP` | WhatsApp Web by QR code, the same model as a `WHATSAPP-BAILEYS` instance ([connect WhatsApp Web](https://developer.omni.z-api.io/connect/whatsapp-web.md)) | Smallest change for a Baileys instance. Same number, personal or Business app; no Meta approval; no 24-hour window and no templates; location, contact, edit, delete and status posts are supported. The phone must keep its session, and the docs point to the official API for lower block risk |
+| `META_WHATSAPP` | WhatsApp through the official Meta API ([connect Meta WhatsApp](https://developer.omni.z-api.io/connect/meta-whatsapp.md)); the natural target for a `WHATSAPP-BUSINESS` instance | Free-form messages only inside the 24-hour window opened by the customer; outside it only a Meta-approved template, charged by Meta ([24-hour window](https://developer.omni.z-api.io/whatsapp-official/24h-window.md), [billing](https://developer.omni.z-api.io/whatsapp-official/billing.md)). A sent message cannot be edited or deleted, and groups, contacts, chats and status posts have no route on this channel ([message support](https://developer.omni.z-api.io/channels/message-support.md)) |
 
 - **What each channel accepts comes from [message support](https://developer.omni.z-api.io/channels/message-support.md).** The older Z-API limitations page is no longer in the Omni docs (checked 2026-11-12); do not cite it.
-- **On the QR code channel, check each feature before promising it.** Its page lists polls, location and contact as supported and says nothing about groups, status, edit, delete, forward or labels. The native send endpoint has no route for those either. Treat them as not available unless a page says otherwise.
-- If the integration depends on groups or status posts, say so before writing code: there is no documented Omni route for them on either channel. On `META_WHATSAPP`, messaging people who never wrote first also needs templates. Both are product decisions, not code changes.
+- **On the QR code channel, check each feature before promising it.** Omni can edit and delete a message, post text, image and video status, and read contacts, chats and groups there. It cannot create groups or change members ([message support](https://developer.omni.z-api.io/channels/message-support.md), [list groups](https://developer.omni.z-api.io/groups/list-groups.md)).
+- If the integration manages groups, or picks who sees a status post, say so before writing code: no Omni route does either. On `META_WHATSAPP`, messaging people who never wrote first also needs templates. Both are product decisions, not code changes.
 - Omni credentials come from `omni-core`. The user creates them in the Omni panel, never in the chat.
 
 ## Steps
@@ -99,10 +99,12 @@ Omni:
 
 The response is `{"messageId": "..."}`, a 32-character uppercase hex string that comes back as `message._id` in the webhook ([send text](https://developer.omni.z-api.io/messages/send-text.md)). Keep it instead of Evolution's `key.id`.
 
-- **Recipient.** `number` is already digits with country code; keep it. A `remoteJid` such as `5511999999999@s.whatsapp.net` loses the suffix ([channels overview](https://developer.omni.z-api.io/channels/overview.md)). `@g.us` and `status@broadcast` have no documented Omni recipient on either channel. An `@lid` id is not a phone number: do not convert it; reply to `sender.identifier` from the webhook instead.
-- **Media.** `sendMedia` (`mediatype`, `mimetype`, `caption`, `media` as URL or base64, `fileName`) becomes `content.type` `IMAGE` or `VIDEO` with `attachments[]` holding a `url` and optional `caption`. `document` maps to `DOCUMENT`, still in development. The Omni examples use a public `https` URL; if the code sends base64, host the file first. Bodies per type: `omni-messages`.
-- **`delay`, `quoted`, `linkPreview`, `mentioned`, `mentionsEveryOne`.** Not described for the native Omni API. Drop them and say so; do not invent a field. If `delay` was the anti-ban spacing, keep spacing in your own queue.
-- **Polls.** On `Z_API_WHATSAPP` the channel page says polls are supported, but there is no native poll page and no poll `content.type` in the [messages](https://developer.omni.z-api.io/messages/introduction.md) list. Do not invent a body; tell the user and check with Omni support. On `META_WHATSAPP` polls are not supported.
+- **Recipient.** `number` is already digits with country code; keep it. A `remoteJid` such as `5511999999999@s.whatsapp.net` loses the suffix ([channels overview](https://developer.omni.z-api.io/channels/overview.md)). A group ID ends in `-group` on Omni instead of `@g.us`; the send pages do not describe group recipients clearly, so test one first. `status@broadcast` is not a recipient: status posts have their own types. An `@lid` id is not a phone number: do not convert it; reply to `sender.identifier` from the webhook instead.
+- **Media.** `sendMedia` (`mediatype`, `mimetype`, `caption`, `media` as URL or base64, `fileName`) becomes `content.type` `IMAGE` or `VIDEO` with `attachments[]` holding a `url` and optional `caption`. `document` maps to `DOCUMENT`, which also accepts Base64 ([send document](https://developer.omni.z-api.io/messages/send-document.md)). Every other type needs a public `https` URL without redirects: if the code sends base64, host the file first. Bodies per type: `omni-messages`.
+- **`quoted`.** Send the message ID in `content.messageIdReply`. For a message just sent, wait for its `MESSAGE_DELIVERY` event ([messages](https://developer.omni.z-api.io/messages/introduction.md)).
+- **Edit and delete.** Wait for the delivery event too: a delete 2 seconds after the send answered `404` `MESSAGE_NOT_FOUND` on a real channel ([errors](https://developer.omni.z-api.io/errors.md)).
+- **`delay`, `mentioned`, `mentionsEveryOne`.** Not described for the native Omni API. Drop them and say so; do not invent a field. If `delay` was the anti-ban spacing, keep spacing in your own queue.
+- **Polls.** No poll `content.type` exists: `send-poll` answers `422` `send_route_not_supported` ([messages](https://developer.omni.z-api.io/messages/introduction.md)). Do not invent a body; offer a list or buttons.
 - **Templates (official only).** On `META_WHATSAPP`, anything sent to a customer who did not write in the last 24 hours becomes a `TEMPLATE` (`omni-templates`). `Z_API_WHATSAPP` has no window and no templates. Code that already used `/message/sendTemplate` on a `WHATSAPP-BUSINESS` instance moves to `TEMPLATE`; the template must exist and be approved on the WABA Omni uses.
 
 Route-by-route table: [references/route-map.md](references/route-map.md).
@@ -181,7 +183,8 @@ The connection runs in the browser through the connection SDK: `getQRCode` for t
 | Every webhook rejected by the handler | Still checking `body.apikey`, a custom header or the JWT | Verify `x-webhook-signature` (`omni-core`); use Omni `auth` only as an extra |
 | Handler gets no events on `/messages-upsert` | `webhookByEvents` routing by path | One URL per Omni webhook; route on the payload or create one webhook per event |
 | Message to an old contact rejected | `META_WHATSAPP`, outside the 24-hour window | Send an approved template, or use the QR code channel if the user chose it |
-| Group bot or status posting stops working | No documented Omni group or status route on either channel | Tell the user before the move |
+| Group bot stops working | Omni reads groups on the QR code channel but does not manage them, and group sends are not clearly documented | Tell the user before the move and test one group send |
+| `404` `MESSAGE_NOT_FOUND` on edit or delete | The message was just sent | Wait for `MESSAGE_DELIVERY`, then repeat |
 | QR code never shows in your page | `getQRCode` missing, or the page domain is not authorized | Add the backend route and the domain ([connect WhatsApp Web](https://developer.omni.z-api.io/connect/whatsapp-web.md)) |
 | Image never arrives | Base64 `media` sent as the attachment | Host the file and send its `https` URL |
 | Typebot or Chatwoot goes silent | Built-in integrations do not move | Run the bot outside; confirm the `CHATWOOT` format with support |
@@ -206,6 +209,21 @@ The connection runs in the browser through the connection SDK: `getQRCode` for t
 - https://developer.omni.z-api.io/connect/meta-whatsapp.md
 - https://developer.omni.z-api.io/messages/introduction.md
 - https://developer.omni.z-api.io/messages/send-text.md
+- https://developer.omni.z-api.io/messages/send-link.md
+- https://developer.omni.z-api.io/messages/send-document.md
+- https://developer.omni.z-api.io/messages/send-ptv.md
+- https://developer.omni.z-api.io/messages/send-reaction.md
+- https://developer.omni.z-api.io/messages/send-interactive-list.md
+- https://developer.omni.z-api.io/messages/edit-message.md
+- https://developer.omni.z-api.io/contacts/check-contacts.md
+- https://developer.omni.z-api.io/contacts/list-contacts.md
+- https://developer.omni.z-api.io/contacts/get-contact-photo.md
+- https://developer.omni.z-api.io/chats/update-chat.md
+- https://developer.omni.z-api.io/groups/list-groups.md
+- https://developer.omni.z-api.io/groups/get-group.md
+- https://developer.omni.z-api.io/groups/get-invite-link.md
+- https://developer.omni.z-api.io/groups/preview-invite.md
+- https://developer.omni.z-api.io/errors.md
 - https://developer.omni.z-api.io/whatsapp-official/24h-window.md
 - https://developer.omni.z-api.io/whatsapp-official/billing.md
 - https://developer.omni.z-api.io/whatsapp-official/connection/coexistence.md

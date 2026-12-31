@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+`omni-migration-from-evolution-api` 1.1.0 follows the current Omni docs and a run on a real QR code channel (2026-12-31).
+
+- Now mapped: documents (URL or Base64), reactions, lists, quoted messages, round video, number check, mark as read, archive, edit, delete, status posts, contacts and read-only group routes.
+- Warns to wait for the delivery event before editing or deleting: a delete 2 seconds after the send answered `404` `MESSAGE_NOT_FOUND`.
+- Accepted on the real channel: text, quoted text, reaction, image, video, audio, sticker, document by URL and Base64, location, contact, reply buttons, link button, list, number check and mark as read. Not run there: edit, round video, status posts and group sends.
+
 ## 1.4.1
 
 Webhooks no longer claim the ENTERPRISE role. The create webhook page says any valid Secret Key of an active workspace can create webhooks; only listing and reading channels (and subscribing, cancelling and deleting them) still need the role.
